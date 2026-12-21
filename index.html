@@ -1,0 +1,2630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Surge explorer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: sans-serif;
+      padding: 12px;
+      max-width: 1400px;
+      margin: auto;
+      color: #1f2937;
+    }
+    h3 { margin: 0 0 8px 0; }
+    h4 { margin: 16px 0 4px 0; }
+    .controls {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .lbl {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    select {
+      min-width: 140px;
+      height: 34px;
+      padding: 4px 8px;
+      font-size: 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #fff;
+    }
+    #map_mode { min-width: 190px; }
+    #basemap { min-width: 170px; }
+    .slider-wrap { width: 220px; }
+    .slider-wrap input[type="range"] { width: 100%; }
+    .slider-marks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #64748b;
+      margin-top: -2px;
+    }
+    .checks {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      padding-bottom: 2px;
+    }
+    .checks label { cursor: pointer; user-select: none; }
+    .fp-checks {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      min-height: 34px;
+      padding: 4px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #f8fafc;
+      font-size: 13px;
+    }
+    .fp-checks label {
+      cursor: pointer;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sw {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .sw-poly {
+      width: 12px;
+      height: 10px;
+      background: rgba(173, 216, 230, 0.7);
+      border: 1px solid #000;
+    }
+    .sw-line {
+      width: 14px;
+      height: 2.5px;
+      background: #ef0000;
+    }
+    .sw-point {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #0033ff;
+      border: 1px solid #fff;
+      box-shadow: 0 0 0 1px #64748b;
+    }
+
+    .map-row {
+      display: flex;
+      height: 68vh;
+      min-height: 420px;
+      margin-top: 10px;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .map-container {
+      position: relative;
+      flex: 1;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+      background: #e5eef5;
+      user-select: none;
+    }
+    .map-container canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #tile_canvas, #gl_canvas, #fp_canvas { pointer-events: none; }
+    #overlay_canvas { cursor: crosshair; }
+    #overlay_canvas.pan-mode { cursor: grab; }
+    #overlay_canvas.pan-dragging { cursor: grabbing; }
+
+    .toolbar {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.94);
+      padding: 4px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+      z-index: 5;
+    }
+    .toolbar button {
+      padding: 4px 8px;
+      font-size: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #fff;
+      cursor: pointer;
+      color: #334155;
+    }
+    .toolbar button:hover { background: #f1f5f9; }
+    .toolbar button.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #1d4ed8;
+    }
+    .toolbar .sep {
+      width: 1px;
+      height: 18px;
+      background: #cbd5e1;
+      margin: 0 2px;
+    }
+    .toolbar .ctrl-lbl {
+      font-size: 12px;
+      color: #334155;
+      padding: 0 2px;
+      white-space: nowrap;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      display: none;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+      padding: 6px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      z-index: 6;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    .attribution {
+      position: absolute;
+      bottom: 6px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      color: #334155;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .hint {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      color: #475569;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .colorbar-panel {
+      display: none;
+      align-items: center;
+      padding: 18px 4px 18px 2px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .colorbar-panel.visible { display: flex; }
+    .cb-bar-wrap {
+      display: flex;
+      height: 80%;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .cb-grad {
+      width: 16px;
+      border: 1px solid #cbd5e1;
+      background: linear-gradient(to top,
+        #440154 0%, #482878 14%, #3e4989 28%, #31688e 42%,
+        #26828e 56%, #1f9e89 70%, #35b779 80%, #6ece58 90%, #fde725 100%);
+    }
+    .cb-ticks {
+      position: relative;
+      width: 46px;
+      font-size: 12px;
+      color: #334155;
+    }
+    .cb-tick {
+      position: absolute;
+      left: 0;
+      transform: translateY(-50%);
+      white-space: nowrap;
+    }
+    .cb-tick.zero-tick {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .cb-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 14px;
+      color: #1f2937;
+      text-align: center;
+      white-space: nowrap;
+      padding-left: 2px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .actions button {
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #f8fafc;
+    }
+    .actions button:hover { background: #e2e8f0; }
+    .status {
+      font-size: 13px;
+      color: #2563eb;
+      margin-left: 8px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 6px 0 10px 0;
+    }
+    table.dt {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+    table.dt th, table.dt td {
+      border: 1px solid #e2e8f0;
+      padding: 4px 10px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    table.dt th {
+      font-weight: bold;
+      background-color: #f0f2f5;
+      cursor: pointer;
+      user-select: none;
+    }
+    table.dt th:hover { background-color: #e2e8f0; }
+    .pager {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    .pager button { padding: 2px 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h3>Surge explorer</h3>
+
+  <div class="controls">
+    <div>
+      <div class="lbl">Landscape</div>
+      <select id="landscape"></select>
+    </div>
+    <div>
+      <div class="lbl">Year</div>
+      <select id="year"></select>
+    </div>
+    <div>
+      <div class="lbl">Return period (yr)</div>
+      <select id="rp"></select>
+    </div>
+    <div>
+      <div class="lbl">Map display</div>
+      <select id="map_mode">
+        <option value="surge">Surge exceedances (ft)</option>
+        <option value="surge_diff">Surge difference (ft)</option>
+      </select>
+    </div>
+    <div class="slider-wrap">
+      <div class="lbl">Storm range ± (%): <span id="tol_val">15</span>%</div>
+      <input id="tol" type="range" min="1" max="50" step="1" value="15" />
+      <div class="slider-marks"><span>1</span><span>15</span><span>30</span><span>50</span></div>
+    </div>
+    <div>
+      <div class="lbl">Basemap</div>
+      <select id="basemap"></select>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="opt_borders" checked /> Show polygon borders</label>
+      <label><input type="checkbox" id="opt_storm" checked /> Show matching storms</label>
+    </div>
+    <div>
+      <div class="lbl">Footprint Display</div>
+      <div class="fp-checks">
+        <label><input type="checkbox" id="opt_fp_poly" /><span class="sw sw-poly"></span>Polygon Footprints</label>
+        <label><input type="checkbox" id="opt_fp_line" /><span class="sw sw-line"></span>Line Footprints</label>
+        <label><input type="checkbox" id="opt_fp_point" /><span class="sw sw-point"></span>Point Footprints</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="map-row">
+    <div class="map-container" id="map_container">
+      <canvas id="tile_canvas"></canvas>
+      <canvas id="gl_canvas"></canvas>
+      <canvas id="fp_canvas"></canvas>
+      <canvas id="overlay_canvas"></canvas>
+      <div class="toolbar">
+        <button id="tool_box" class="active" title="Box Select (drag to select)">Box Select</button>
+        <button id="tool_lasso" title="Lasso Select (freehand)">Lasso</button>
+        <button id="tool_pan" title="Pan Map (or right-click / Shift+drag)">Pan</button>
+        <div class="sep"></div>
+        <button id="op_minus" title="Lower polygon opacity">&minus;</button>
+        <span class="ctrl-lbl">Opacity <span id="op_val">75</span>%</span>
+        <button id="op_plus" title="Higher polygon opacity">+</button>
+        <div class="sep"></div>
+        <button id="zoom_in" title="Zoom In">+</button>
+        <button id="zoom_out" title="Zoom Out">&minus;</button>
+        <button id="zoom_reset" title="Reset View">Reset</button>
+      </div>
+      <div id="tooltip" class="tooltip"></div>
+      <div class="hint">Scroll: zoom &middot; Right-drag / Shift-drag: pan &middot; Double-click: deselect</div>
+      <div id="attribution" class="attribution"></div>
+    </div>
+
+    <div class="colorbar-panel" id="colorbar_panel">
+      <div class="cb-bar-wrap">
+        <div class="cb-grad" id="cb_grad"></div>
+        <div class="cb-ticks" id="cb_ticks"></div>
+      </div>
+      <div class="cb-title" id="cb_title">surge exceedance (ft)</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="clear">Clear selection</button>
+    <button id="btn_vals">Download values CSV</button>
+    <button id="btn_storms">Download storms CSV</button>
+    <span id="status" class="status"></span>
+  </div>
+
+  <div id="results"></div>
+
+  <script>
+    const N_COLOR_BINS = 257;     // Smooth 257-bin palette; bin 128 is exact neutral white for 0
+    const GRID_NX = 256;          // Flat CSR spatial index width
+    const GRID_NY = 256;          // Flat CSR spatial index height
+    const BORDER_MIN_ZOOM = 11.0; // Show subtle polygon borders once polygons are clearly separated
+    const SEL_2D_OUTLINE_MAX = 4000;
+
+    let polyOpacity = 0.75;
+    let dimOpacity = 0.28;
+
+    const MAP_MODES = {
+      surge: {
+        cbTitle: "surge exceedance (ft)",
+        hoverLabel: "surge",
+        loadingMsg: "Loading storm surge colors...",
+        promptLabel: "surge exceedances"
+      },
+      surge_diff: {
+        cbTitle: "surge difference (ft)",
+        hoverLabel: "Surge_Ex_Diff",
+        loadingMsg: "Loading surge difference colors...",
+        promptLabel: "surge difference"
+      }
+    };
+
+    const VALUE_COLS = ["Point ID", "surge exceedances (ft)", "wave exceedances (ft)", "depth (ft)"];
+    const STORM_COL_LABELS = {
+      v_f: "v_f (knots)",
+      delta_p: "delta_p (mbar)",
+      radius: "radius (nm)",
+      c_p: "c_p (mbar)"
+    };
+    function formatStormCol(c) {
+      return STORM_COL_LABELS[c] || c;
+    }
+
+    const chunkCache = new Map();
+    const chunkPending = new Map();
+
+    window.__SE_LOAD__ = function (key, payload) {
+      chunkCache.set(key, payload);
+      const entry = chunkPending.get(key);
+      if (entry) {
+        chunkPending.delete(key);
+        entry.resolve(payload);
+      }
+    };
+
+    function loadChunk(key, src) {
+      if (chunkCache.has(key)) return Promise.resolve(chunkCache.get(key));
+      if (chunkPending.has(key)) return chunkPending.get(key).promise;
+      let resolveFn, rejectFn;
+      const promise = new Promise((res, rej) => { resolveFn = res; rejectFn = rej; });
+      chunkPending.set(key, { promise, resolve: resolveFn, reject: rejectFn });
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onerror = () => {
+        chunkPending.delete(key);
+        rejectFn(new Error("Failed to load " + src));
+      };
+      document.head.appendChild(s);
+      return promise;
+    }
+
+    function b64ToBytes(b64) {
+      if (!b64) return new Uint8Array(0);
+      const bin = atob(b64);
+      const len = bin.length;
+      const u8 = new Uint8Array(len);
+      for (let i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    }
+
+    function decodeNumeric(obj) {
+      const u8 = b64ToBytes(obj.b64);
+      if (obj.dtype === "f4") return new Float32Array(u8.buffer);
+      const i16 = new Int16Array(u8.buffer);
+      const out = new Float32Array(i16.length);
+      const inv = 1.0 / obj.scale;
+      for (let i = 0; i < i16.length; i++) {
+        out[i] = i16[i] === -32768 ? NaN : i16[i] * inv;
+      }
+      return out;
+    }
+
+    const DEFAULT_BASEMAP = "Google Streets";
+    const BASEMAPS = {
+      "Google Streets": {
+        urls: [
+          "https://mt0.google.com/vt/lyrs=m&x={x}&y={y}&z={z}",
+          "https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}",
+          "https://mt2.google.com/vt/lyrs=m&x={x}&y={y}&z={z}",
+          "https://mt3.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
+        ],
+        attr: "Map data &copy; Google"
+      },
+      "Google Hybrid": {
+        urls: [
+          "https://mt0.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+          "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+          "https://mt2.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+          "https://mt3.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
+        ],
+        attr: "Map data &copy; Google"
+      },
+      "Google Satellite": {
+        urls: [
+          "https://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+          "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+          "https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+          "https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+        ],
+        attr: "Imagery &copy; Google"
+      },
+      "Google Terrain": {
+        urls: [
+          "https://mt0.google.com/vt/lyrs=p&x={x}&y={y}&z={z}",
+          "https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}",
+          "https://mt2.google.com/vt/lyrs=p&x={x}&y={y}&z={z}",
+          "https://mt3.google.com/vt/lyrs=p&x={x}&y={y}&z={z}"
+        ],
+        attr: "Map data &copy; Google"
+      },
+      "Esri Light Gray": {
+        urls: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+        overlayUrls: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],
+        maxZoom: 16,
+        bg: "#f0f0f0",
+        attr: "Tiles &copy; Esri &mdash; Light Gray Canvas"
+      },
+      "Esri Dark Gray": {
+        urls: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+        overlayUrls: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],
+        maxZoom: 16,
+        bg: "#1f2428",
+        attr: "Tiles &copy; Esri &mdash; Dark Gray Canvas"
+      },
+      "Esri Streets": {
+        urls: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"],
+        attr: "Tiles &copy; Esri"
+      },
+      "Esri Satellite": {
+        urls: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        attr: "Tiles &copy; Esri &mdash; World Imagery"
+      }
+    };
+
+    // Viridis palette stops (surge exceedances)
+    const VIRIDIS_STOPS = [
+      [68, 1, 84], [72, 26, 108], [71, 47, 125], [65, 68, 135],
+      [57, 86, 140], [49, 104, 142], [42, 120, 142], [35, 136, 142],
+      [31, 152, 139], [34, 168, 132], [53, 183, 121], [84, 197, 104],
+      [122, 209, 81], [165, 219, 54], [210, 226, 27], [253, 231, 37]
+    ];
+
+    // Two-color diverging Blue -> White (0) -> Red stops (surge difference)
+    const DIVERGING_STOPS = [
+      [16, 78, 155],    // #104e9b (negative)
+      [43, 131, 186],   // #2b83ba
+      [116, 173, 209],  // #74add1
+      [189, 215, 231],  // #bdd7e7
+      [247, 247, 247],  // #f7f7f7 (near 0)
+      [252, 197, 172],  // #fcc5ac
+      [244, 135, 98],   // #f48762
+      [215, 48, 39],    // #d73027
+      [165, 0, 38]      // #a50026 (positive)
+    ];
+
+    const GRADIENTS = {
+      viridis: "linear-gradient(to top, #440154 0%, #482878 14%, #3e4989 28%, #31688e 42%, #26828e 56%, #1f9e89 70%, #35b779 80%, #6ece58 90%, #fde725 100%)",
+      div_both: "linear-gradient(to top, #104e9b 0%, #2b83ba 12.5%, #74add1 25%, #bdd7e7 37.5%, #f7f7f7 50%, #fcc5ac 62.5%, #f48762 75%, #d73027 87.5%, #a50026 100%)",
+      div_pos: "linear-gradient(to top, #f7f7f7 0%, #fcc5ac 25%, #f48762 50%, #d73027 75%, #a50026 100%)",
+      div_neg: "linear-gradient(to top, #104e9b 0%, #2b83ba 25%, #74add1 50%, #bdd7e7 75%, #f7f7f7 100%)"
+    };
+
+    function buildRgbLut(stops) {
+      const lut = new Uint8Array(N_COLOR_BINS * 3);
+      for (let i = 0; i < N_COLOR_BINS; i++) {
+        const t = i / (N_COLOR_BINS - 1);
+        const pos = t * (stops.length - 1);
+        const lo = Math.floor(pos);
+        const hi = Math.min(stops.length - 1, lo + 1);
+        const f = pos - lo;
+        lut[i * 3] = Math.round(stops[lo][0] * (1 - f) + stops[hi][0] * f);
+        lut[i * 3 + 1] = Math.round(stops[lo][1] * (1 - f) + stops[hi][1] * f);
+        lut[i * 3 + 2] = Math.round(stops[lo][2] * (1 - f) + stops[hi][2] * f);
+      }
+      return lut;
+    }
+
+    const VIRIDIS_RGB = buildRgbLut(VIRIDIS_STOPS);
+    const DIV_RGB = buildRgbLut(DIVERGING_STOPS);
+
+    // Web Mercator helpers
+    function lonToMX(lon) { return (lon + 180.0) / 360.0; }
+    function latToMY(lat) {
+      const clamped = Math.max(-85.05112878, Math.min(85.05112878, lat));
+      const sin = Math.sin(clamped * Math.PI / 180.0);
+      return 0.5 - Math.log((1 + sin) / (1 - sin)) / (4.0 * Math.PI);
+    }
+
+    let BASE = null;
+    let MESH_META = null;
+    let ORIGIN_MX = 0, ORIGIN_MY = 0;
+    let OIDS = null;
+    let XS = null;
+    let YS = null;
+    let MX = null;
+    let MY = null;
+    let RMX = null;
+    let RMY = null;
+    let OID_TO_POS = new Map();
+    let VALID_BYTES = new Map();
+    let RP_AVAILABLE = new Set();
+    let FP_AVAILABLE = new Set();
+    let RP_DECODED = new Map();
+    let FP_DECODED = new Map();
+
+    // Compact polygon mesh blocks + relative bounding boxes
+    let MESH_BLOCKS = [];
+    let POLY_BBOX = null;
+    let POLY_HAS_GEOM = null;
+    let POLY_BLK_IDX = null;
+    let POLY_LOC_IDX = null;
+
+    // GDB Candidate Footprints (lazy/background loaded)
+    let FP_DATA = null;
+    let fpLoadPromise = null;
+
+    // Flat CSR 256x256 spatial index (in relative Mercator coords)
+    let spatialReady = false;
+    let gridMinX = 0, gridMaxX = 1, gridMinY = 0, gridMaxY = 1;
+    let invGridW = 1, invGridH = 1;
+    let cellOffsets = null;
+    let cellItems = null;
+    let seenStamp = null;
+    let curStamp = 0;
+
+    // WebGL state
+    let gl = null;
+    let glProg = null;
+    let locRelPos = -1, locPolyIdx = -1;
+    let uCenterRel = null, uWorldSize = null, uView = null, uTexSize = null;
+    let uColorTex = null, uPassMode = null, uDimAlpha = null, uHasSel = null;
+    let colorTex = null;
+    let colorTexData = null;
+    let TEX_W = 512, TEX_H = 512;
+
+    // Viewport & interaction state
+    let viewW = 800, viewH = 500, dpr = 1;
+    let centerMX = 0.25, centerMY = 0.41, zoom = 8.0;
+    let initMX = 0.25, initMY = 0.41, initZoom = 8.0;
+    let mode = "box"; // "box" | "lasso" | "pan"
+
+    let activeSurge = null;
+    let activeMapMode = "surge";
+    let colorScaleMode = "viridis";
+    let surgeMin = 0, surgeMax = 1;
+    let selectedIds = [];
+    let selectedPosSet = new Set();
+    let hoverPos = -1;
+
+    const tileCache = new Map();
+    let tileDrawQueued = false;
+    let glDrawQueued = false;
+    let fpDrawQueued = false;
+    let overlayDrawQueued = false;
+    let mapReqId = 0;
+    let resReqId = 0;
+
+    // Interaction drag state
+    let dragKind = null;
+    let dragStartX = 0, dragStartY = 0;
+    let dragCurX = 0, dragCurY = 0;
+    let dragStartMX = 0, dragStartMY = 0;
+    let lassoPts = [];
+
+    const elLand = document.getElementById("landscape");
+    const elYear = document.getElementById("year");
+    const elRp = document.getElementById("rp");
+    const elMapMode = document.getElementById("map_mode");
+    const elTol = document.getElementById("tol");
+    const elTolVal = document.getElementById("tol_val");
+    const elBase = document.getElementById("basemap");
+    const elBorders = document.getElementById("opt_borders");
+    const elStorm = document.getElementById("opt_storm");
+    const elFpPoly = document.getElementById("opt_fp_poly");
+    const elFpLine = document.getElementById("opt_fp_line");
+    const elFpPoint = document.getElementById("opt_fp_point");
+    const elStatus = document.getElementById("status");
+    const elResults = document.getElementById("results");
+    const elAttr = document.getElementById("attribution");
+    const elTooltip = document.getElementById("tooltip");
+    const elCbPanel = document.getElementById("colorbar_panel");
+    const elCbGrad = document.getElementById("cb_grad");
+    const elCbTicks = document.getElementById("cb_ticks");
+    const elCbTitle = document.getElementById("cb_title");
+    const elOpVal = document.getElementById("op_val");
+
+    const mapContainer = document.getElementById("map_container");
+    const tileCanvas = document.getElementById("tile_canvas");
+    const glCanvas = document.getElementById("gl_canvas");
+    const fpCanvas = document.getElementById("fp_canvas");
+    const overlayCanvas = document.getElementById("overlay_canvas");
+    const tileCtx = tileCanvas.getContext("2d");
+    const fpCtx = fpCanvas.getContext("2d");
+    const ovCtx = overlayCanvas.getContext("2d");
+
+    const btnBox = document.getElementById("tool_box");
+    const btnLasso = document.getElementById("tool_lasso");
+    const btnPan = document.getElementById("tool_pan");
+
+    function setStatus(msg) { elStatus.textContent = msg || ""; }
+
+    function nextStamp() {
+      curStamp++;
+      if (curStamp >= 0xfffffffe) {
+        seenStamp.fill(0);
+        curStamp = 1;
+      }
+      return curStamp;
+    }
+
+    function getState() {
+      const ls = elLand.value === "" ? null : parseInt(elLand.value, 10);
+      const yr = elYear.value === "" ? null : parseInt(elYear.value, 10);
+      const rp = elRp.value === "" ? null : parseInt(elRp.value, 10);
+      const mapMode = elMapMode.value || "surge";
+      const tol = parseFloat(elTol.value);
+      return { ls, yr, rp, mapMode, tol, base: elBase.value, showBorders: elBorders.checked, showStorm: elStorm.checked };
+    }
+
+    function isValidPos(ls, yr, pos) {
+      const bytes = VALID_BYTES.get(ls + "_" + yr);
+      if (!bytes) return false;
+      return (bytes[pos >> 3] & (1 << (pos & 7))) !== 0;
+    }
+
+    function isPolygonVisible(pos) {
+      if (!POLY_HAS_GEOM || !POLY_HAS_GEOM[pos]) return false;
+      if (activeSurge) return Number.isFinite(activeSurge[pos]);
+      const ls = elLand.value === "" ? null : parseInt(elLand.value, 10);
+      const yr = elYear.value === "" ? null : parseInt(elYear.value, 10);
+      if (ls !== null && yr !== null && !isValidPos(ls, yr, pos)) return false;
+      return true;
+    }
+
+    function setMode(m) {
+      mode = m;
+      btnBox.classList.toggle("active", m === "box");
+      btnLasso.classList.toggle("active", m === "lasso");
+      btnPan.classList.toggle("active", m === "pan");
+      overlayCanvas.classList.toggle("pan-mode", m === "pan");
+    }
+
+    function applyGlOpacity() {
+      if (selectedPosSet.size > 0) {
+        glCanvas.style.opacity = "1";
+      } else {
+        const eff = (activeSurge && colorScaleMode !== "viridis")
+          ? Math.min(1.0, polyOpacity + 0.08)
+          : polyOpacity;
+        glCanvas.style.opacity = String(eff);
+      }
+    }
+
+    function setOpacity(op) {
+      polyOpacity = Math.max(0.20, Math.min(1.0, Math.round(op * 20) / 20));
+      dimOpacity = Math.max(0.12, Math.min(0.35, polyOpacity * 0.35));
+      elOpVal.textContent = String(Math.round(polyOpacity * 100));
+      applyGlOpacity();
+      if (selectedPosSet.size > 0) scheduleGLDraw();
+    }
+
+    function worldSize() { return 256.0 * Math.pow(2.0, zoom); }
+    function pxToMX(px) { return centerMX + (px - viewW * 0.5) / worldSize(); }
+    function pyToMY(py) { return centerMY + (py - viewH * 0.5) / worldSize(); }
+
+    // --- GDB Candidate Footprints loading & rendering ---
+    function ensureFootprintsLoaded() {
+      if (FP_DATA) return Promise.resolve(FP_DATA);
+      if (fpLoadPromise) return fpLoadPromise;
+      fpLoadPromise = loadChunk("footprints", "data/footprints.js").then(raw => {
+        const polyRvc = new Uint32Array(b64ToBytes(raw.polyRvc).buffer);
+        const polyFrc = new Uint32Array(b64ToBytes(raw.polyFrc).buffer);
+        const polyFeatRingStart = new Uint32Array(polyFrc.length + 1);
+        const polyRingVertStart = new Uint32Array(polyRvc.length + 1);
+        let acc = 0;
+        for (let i = 0; i < polyFrc.length; i++) {
+          polyFeatRingStart[i] = acc;
+          acc += polyFrc[i];
+        }
+        polyFeatRingStart[polyFrc.length] = acc;
+        acc = 0;
+        for (let i = 0; i < polyRvc.length; i++) {
+          polyRingVertStart[i] = acc;
+          acc += polyRvc[i];
+        }
+        polyRingVertStart[polyRvc.length] = acc;
+
+        const lineVc = new Uint32Array(b64ToBytes(raw.lineVc).buffer);
+        const lineVertStart = new Uint32Array(lineVc.length + 1);
+        acc = 0;
+        for (let i = 0; i < lineVc.length; i++) {
+          lineVertStart[i] = acc;
+          acc += lineVc[i];
+        }
+        lineVertStart[lineVc.length] = acc;
+
+        FP_DATA = {
+          originMX: raw.originMX,
+          originMY: raw.originMY,
+          polyN: raw.polyN || 0,
+          polyVxy: new Float32Array(b64ToBytes(raw.polyVxy).buffer),
+          polyFeatRingStart,
+          polyRingVertStart,
+          polyBbox: new Float32Array(b64ToBytes(raw.polyBbox).buffer),
+          lineN: raw.lineN || 0,
+          lineVxy: new Float32Array(b64ToBytes(raw.lineVxy).buffer),
+          lineVertStart,
+          lineBbox: new Float32Array(b64ToBytes(raw.lineBbox).buffer),
+          pointN: raw.pointN || 0,
+          pointVxy: new Float32Array(b64ToBytes(raw.pointVxy).buffer)
+        };
+        chunkCache.delete("footprints");
+        return FP_DATA;
+      }).catch(() => {
+        fpLoadPromise = null;
+        return null;
+      });
+      return fpLoadPromise;
+    }
+
+    function drawFootprintsNow() {
+      fpCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fpCtx.clearRect(0, 0, viewW, viewH);
+
+      const showP = elFpPoly.checked;
+      const showL = elFpLine.checked;
+      const showPt = elFpPoint.checked;
+      if (!showP && !showL && !showPt) return;
+      if (!FP_DATA) return;
+
+      const ws = worldSize();
+      const halfW = viewW * 0.5;
+      const halfH = viewH * 0.5;
+      const ox = FP_DATA.originMX - centerMX;
+      const oy = FP_DATA.originMY - centerMY;
+      const viewMinRX = -ox - (halfW + 10) / ws;
+      const viewMaxRX = -ox + (halfW + 10) / ws;
+      const viewMinRY = -oy - (halfH + 10) / ws;
+      const viewMaxRY = -oy + (halfH + 10) / ws;
+
+      // 1. Polygon Footprints (light blue fill + black outline)
+      if (showP && FP_DATA.polyN > 0) {
+        const n = FP_DATA.polyN;
+        const vxy = FP_DATA.polyVxy;
+        const frs = FP_DATA.polyFeatRingStart;
+        const rvs = FP_DATA.polyRingVertStart;
+        const bbox = FP_DATA.polyBbox;
+
+        fpCtx.save();
+        fpCtx.fillStyle = "rgba(173, 216, 230, 0.50)";
+        fpCtx.strokeStyle = "#000000";
+        fpCtx.lineWidth = 1.0;
+
+        for (let i = 0; i < n; i++) {
+          const b4 = i * 4;
+          if (bbox[b4 + 2] < viewMinRX || bbox[b4] > viewMaxRX) continue;
+          if (bbox[b4 + 3] < viewMinRY || bbox[b4 + 1] > viewMaxRY) continue;
+
+          fpCtx.beginPath();
+          const r0 = frs[i], r1 = frs[i + 1];
+          for (let r = r0; r < r1; r++) {
+            const v0 = rvs[r], v1 = rvs[r + 1];
+            if (v1 - v0 < 3) continue;
+            fpCtx.moveTo(halfW + (vxy[v0 * 2] + ox) * ws, halfH + (vxy[v0 * 2 + 1] + oy) * ws);
+            for (let v = v0 + 1; v < v1; v++) {
+              fpCtx.lineTo(halfW + (vxy[v * 2] + ox) * ws, halfH + (vxy[v * 2 + 1] + oy) * ws);
+            }
+            fpCtx.closePath();
+          }
+          fpCtx.fill("evenodd");
+          fpCtx.stroke();
+        }
+        fpCtx.restore();
+      }
+
+      // 2. Line Footprints (red polylines)
+      if (showL && FP_DATA.lineN > 0) {
+        const n = FP_DATA.lineN;
+        const vxy = FP_DATA.lineVxy;
+        const lvs = FP_DATA.lineVertStart;
+        const bbox = FP_DATA.lineBbox;
+
+        fpCtx.save();
+        fpCtx.strokeStyle = "#ef0000";
+        fpCtx.lineWidth = 1.8;
+        fpCtx.lineCap = "round";
+        fpCtx.lineJoin = "round";
+        fpCtx.beginPath();
+
+        for (let i = 0; i < n; i++) {
+          const b4 = i * 4;
+          if (bbox[b4 + 2] < viewMinRX || bbox[b4] > viewMaxRX) continue;
+          if (bbox[b4 + 3] < viewMinRY || bbox[b4 + 1] > viewMaxRY) continue;
+          const v0 = lvs[i], v1 = lvs[i + 1];
+          if (v1 - v0 < 2) continue;
+          fpCtx.moveTo(halfW + (vxy[v0 * 2] + ox) * ws, halfH + (vxy[v0 * 2 + 1] + oy) * ws);
+          for (let v = v0 + 1; v < v1; v++) {
+            fpCtx.lineTo(halfW + (vxy[v * 2] + ox) * ws, halfH + (vxy[v * 2 + 1] + oy) * ws);
+          }
+        }
+        fpCtx.stroke();
+        fpCtx.restore();
+      }
+
+      // 3. Point Footprints (blue markers with crisp white rim)
+      if (showPt && FP_DATA.pointN > 0) {
+        const n = FP_DATA.pointN;
+        const vxy = FP_DATA.pointVxy;
+        const r = 3.2;
+
+        fpCtx.save();
+        fpCtx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const rx = vxy[i * 2];
+          if (rx < viewMinRX || rx > viewMaxRX) continue;
+          const ry = vxy[i * 2 + 1];
+          if (ry < viewMinRY || ry > viewMaxRY) continue;
+          const x = halfW + (rx + ox) * ws;
+          const y = halfH + (ry + oy) * ws;
+          fpCtx.moveTo(x + r, y);
+          fpCtx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        fpCtx.strokeStyle = "#ffffff";
+        fpCtx.lineWidth = 2.0;
+        fpCtx.stroke();
+        fpCtx.fillStyle = "#0033ff";
+        fpCtx.fill();
+        fpCtx.restore();
+      }
+    }
+
+    function scheduleFpDraw() {
+      if (fpDrawQueued) return;
+      fpDrawQueued = true;
+      requestAnimationFrame(() => {
+        fpDrawQueued = false;
+        drawFootprintsNow();
+      });
+    }
+
+    // --- WebGL initialization ---
+    function initWebGL(nPoints) {
+      gl = glCanvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true });
+      if (!gl) {
+        setStatus("WebGL is unavailable in this browser.");
+        return false;
+      }
+
+      const vsSrc = `
+        precision highp float;
+        attribute vec2 a_relPos;
+        attribute float a_polyIdx;
+        uniform vec2 u_centerRel;
+        uniform float u_worldSize;
+        uniform vec2 u_view;
+        uniform vec2 u_texSize;
+        varying vec2 v_uv;
+        void main() {
+          float row = floor((a_polyIdx + 0.5) / u_texSize.x);
+          float col = a_polyIdx - row * u_texSize.x;
+          v_uv = vec2((col + 0.5) / u_texSize.x, (row + 0.5) / u_texSize.y);
+          vec2 p = (a_relPos - u_centerRel) * u_worldSize;
+          gl_Position = vec4(p.x / (u_view.x * 0.5), -p.y / (u_view.y * 0.5), 0.0, 1.0);
+        }
+      `;
+
+      const fsSrc = `
+        precision mediump float;
+        uniform sampler2D u_colorTex;
+        uniform int u_passMode;
+        uniform float u_dimAlpha;
+        uniform float u_hasSel;
+        varying vec2 v_uv;
+        void main() {
+          vec4 c = texture2D(u_colorTex, v_uv);
+          if (c.a < 0.05) discard;
+          if (u_passMode == 0) {
+            gl_FragColor = vec4(c.rgb, 1.0);
+          } else if (u_passMode == 1) {
+            if (c.a < 0.75) discard;
+            gl_FragColor = vec4(c.rgb * u_dimAlpha, u_dimAlpha);
+          } else if (u_passMode == 4) {
+            if (c.a >= 0.75) discard;
+            float a = 0.60;
+            gl_FragColor = vec4(c.rgb * a, a);
+          } else if (u_passMode == 2) {
+            float a = (u_hasSel > 0.5) ? 0.16 : 0.30;
+            gl_FragColor = vec4(vec3(0.06, 0.09, 0.16) * a, a);
+          } else {
+            if (c.a >= 0.75) discard;
+            gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0);
+          }
+        }
+      `;
+
+      function compile(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      }
+
+      glProg = gl.createProgram();
+      gl.attachShader(glProg, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(glProg, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(glProg);
+      if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(glProg));
+      }
+      gl.useProgram(glProg);
+
+      locRelPos = gl.getAttribLocation(glProg, "a_relPos");
+      locPolyIdx = gl.getAttribLocation(glProg, "a_polyIdx");
+      uCenterRel = gl.getUniformLocation(glProg, "u_centerRel");
+      uWorldSize = gl.getUniformLocation(glProg, "u_worldSize");
+      uView = gl.getUniformLocation(glProg, "u_view");
+      uTexSize = gl.getUniformLocation(glProg, "u_texSize");
+      uColorTex = gl.getUniformLocation(glProg, "u_colorTex");
+      uPassMode = gl.getUniformLocation(glProg, "u_passMode");
+      uDimAlpha = gl.getUniformLocation(glProg, "u_dimAlpha");
+      uHasSel = gl.getUniformLocation(glProg, "u_hasSel");
+
+      TEX_W = 512;
+      let rows = Math.ceil(nPoints / TEX_W);
+      TEX_H = 1;
+      while (TEX_H < rows) TEX_H <<= 1;
+      colorTexData = new Uint8Array(TEX_W * TEX_H * 4);
+
+      colorTex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, colorTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TEX_W, TEX_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, colorTexData);
+      gl.uniform1i(uColorTex, 0);
+      gl.uniform2f(uTexSize, TEX_W, TEX_H);
+
+      gl.enableVertexAttribArray(locRelPos);
+      gl.enableVertexAttribArray(locPolyIdx);
+      gl.clearColor(0, 0, 0, 0);
+      return true;
+    }
+
+    function valueToNorm(v) {
+      if (colorScaleMode === "viridis") {
+        return (v - surgeMin) / (surgeMax - surgeMin || 1e-6);
+      }
+      if (colorScaleMode === "div_both") {
+        return v < 0
+          ? 0.5 * (1.0 - v / surgeMin)
+          : 0.5 + 0.5 * (v / surgeMax);
+      }
+      if (colorScaleMode === "div_pos") {
+        return 0.5 + 0.5 * (v / (surgeMax || 1e-6));
+      }
+      return 0.5 * (1.0 - v / (surgeMin || -1e-6));
+    }
+
+    function updateColorTexture() {
+      if (!gl || !colorTexData || !OIDS) return;
+      const n = OIDS.length;
+      const ls = elLand.value === "" ? null : parseInt(elLand.value, 10);
+      const yr = elYear.value === "" ? null : parseInt(elYear.value, 10);
+      const checkLsYr = !activeSurge && ls !== null && yr !== null;
+      const hasSel = selectedPosSet.size > 0;
+      const maxBin = N_COLOR_BINS - 1;
+      const lut = colorScaleMode !== "viridis" ? DIV_RGB : VIRIDIS_RGB;
+
+      for (let i = 0; i < n; i++) {
+        const o = i * 4;
+        if (!activeSurge) {
+          if (checkLsYr && !isValidPos(ls, yr, i)) {
+            colorTexData[o + 3] = 0;
+          } else if (hasSel && selectedPosSet.has(i)) {
+            colorTexData[o] = 255;
+            colorTexData[o + 1] = 0;
+            colorTexData[o + 2] = 0;
+            colorTexData[o + 3] = 128;
+          } else {
+            colorTexData[o] = 30;
+            colorTexData[o + 1] = 144;
+            colorTexData[o + 2] = 255;
+            colorTexData[o + 3] = 255;
+          }
+        } else {
+          const v = activeSurge[i];
+          if (!Number.isFinite(v)) {
+            colorTexData[o + 3] = 0;
+          } else if (hasSel && selectedPosSet.has(i)) {
+            colorTexData[o] = 255;
+            colorTexData[o + 1] = 0;
+            colorTexData[o + 2] = 0;
+            colorTexData[o + 3] = 128;
+          } else {
+            let bin = Math.round(valueToNorm(v) * maxBin);
+            if (bin < 0) bin = 0;
+            else if (bin > maxBin) bin = maxBin;
+            const c3 = bin * 3;
+            colorTexData[o] = lut[c3];
+            colorTexData[o + 1] = lut[c3 + 1];
+            colorTexData[o + 2] = lut[c3 + 2];
+            colorTexData[o + 3] = 255;
+          }
+        }
+      }
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, colorTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.UNSIGNED_BYTE, colorTexData);
+      applyGlOpacity();
+      scheduleGLDraw();
+    }
+
+    function drawGLPass(passMode, primMode, useLineBuf) {
+      gl.uniform1i(uPassMode, passMode);
+      for (let b = 0; b < MESH_BLOCKS.length; b++) {
+        const blk = MESH_BLOCKS[b];
+        if (!blk || !blk.vbo) continue;
+        const ibo = useLineBuf ? blk.lineIbo : blk.triIbo;
+        const cnt = useLineBuf ? blk.lineCount : blk.triCount;
+        if (!ibo || !cnt) continue;
+        gl.bindBuffer(gl.ARRAY_BUFFER, blk.vbo);
+        gl.vertexAttribPointer(locRelPos, 2, gl.FLOAT, false, 12, 0);
+        gl.vertexAttribPointer(locPolyIdx, 1, gl.FLOAT, false, 12, 8);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+        gl.drawElements(primMode, cnt, blk.idxGlType, 0);
+      }
+    }
+
+    function drawGLNow() {
+      if (!gl || !glProg) return;
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (!MESH_BLOCKS.length) return;
+
+      const ws = worldSize();
+      const hasSel = selectedPosSet.size > 0;
+      gl.useProgram(glProg);
+      gl.uniform2f(uCenterRel, centerMX - ORIGIN_MX, centerMY - ORIGIN_MY);
+      gl.uniform1f(uWorldSize, ws);
+      gl.uniform2f(uView, viewW, viewH);
+      gl.uniform1f(uDimAlpha, dimOpacity);
+      gl.uniform1f(uHasSel, hasSel ? 1.0 : 0.0);
+
+      if (!hasSel) {
+        gl.disable(gl.BLEND);
+        drawGLPass(0, gl.TRIANGLES, false);
+      } else {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        drawGLPass(1, gl.TRIANGLES, false);
+        drawGLPass(4, gl.TRIANGLES, false);
+      }
+
+      if (elBorders.checked && zoom >= BORDER_MIN_ZOOM) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        drawGLPass(2, gl.LINES, true);
+      }
+
+      if (selectedPosSet.size > SEL_2D_OUTLINE_MAX) {
+        gl.disable(gl.BLEND);
+        drawGLPass(3, gl.LINES, true);
+      }
+    }
+
+    function resizeCanvases() {
+      const rect = mapContainer.getBoundingClientRect();
+      viewW = Math.max(100, Math.round(rect.width));
+      viewH = Math.max(100, Math.round(rect.height));
+      dpr = window.devicePixelRatio || 1;
+      const pw = Math.round(viewW * dpr);
+      const ph = Math.round(viewH * dpr);
+
+      tileCanvas.width = pw; tileCanvas.height = ph;
+      glCanvas.width = pw; glCanvas.height = ph;
+      fpCanvas.width = pw; fpCanvas.height = ph;
+      overlayCanvas.width = pw; overlayCanvas.height = ph;
+
+      drawTilesNow();
+      drawGLNow();
+      drawFootprintsNow();
+      drawOverlay();
+    }
+
+    function scheduleTileDraw() {
+      if (tileDrawQueued) return;
+      tileDrawQueued = true;
+      requestAnimationFrame(() => {
+        tileDrawQueued = false;
+        drawTilesNow();
+      });
+    }
+
+    function scheduleGLDraw() {
+      if (glDrawQueued) return;
+      glDrawQueued = true;
+      requestAnimationFrame(() => {
+        glDrawQueued = false;
+        drawGLNow();
+      });
+    }
+
+    function scheduleOverlayDraw() {
+      if (overlayDrawQueued) return;
+      overlayDrawQueued = true;
+      requestAnimationFrame(() => {
+        overlayDrawQueued = false;
+        drawOverlay();
+      });
+    }
+
+    function scheduleFullRedraw() {
+      scheduleTileDraw();
+      scheduleGLDraw();
+      scheduleFpDraw();
+      scheduleOverlayDraw();
+    }
+
+    function getTile(cachePrefix, urls, tz, tx, ty) {
+      const n = Math.pow(2, tz);
+      const wx = ((tx % n) + n) % n;
+      const key = `${cachePrefix}|${tz}|${wx}|${ty}`;
+      let entry = tileCache.get(key);
+      if (entry) return entry;
+      const url = urls[Math.abs(wx + ty) % urls.length]
+        .replace("{z}", String(tz))
+        .replace("{x}", String(wx))
+        .replace("{y}", String(ty));
+      const img = new Image();
+      entry = { img, loaded: false, failed: false };
+      tileCache.set(key, entry);
+      if (tileCache.size > 600) {
+        const firstKey = tileCache.keys().next().value;
+        tileCache.delete(firstKey);
+      }
+      img.onload = () => {
+        entry.loaded = true;
+        scheduleTileDraw();
+      };
+      img.onerror = () => { entry.failed = true; };
+      img.src = url;
+      return entry;
+    }
+
+    function drawTileLayer(ctx, cachePrefix, urls, maxZoom) {
+      const ws = worldSize();
+      const tz = Math.max(1, Math.min(maxZoom || 18, Math.round(zoom)));
+      const n = Math.pow(2, tz);
+      const tilePx = ws / n;
+
+      const mx0 = centerMX - (viewW * 0.5) / ws;
+      const mx1 = centerMX + (viewW * 0.5) / ws;
+      const my0 = centerMY - (viewH * 0.5) / ws;
+      const my1 = centerMY + (viewH * 0.5) / ws;
+
+      const txMin = Math.floor(mx0 * n);
+      const txMax = Math.floor(mx1 * n);
+      const tyMin = Math.max(0, Math.floor(my0 * n));
+      const tyMax = Math.min(n - 1, Math.floor(my1 * n));
+
+      for (let ty = tyMin; ty <= tyMax; ty++) {
+        for (let tx = txMin; tx <= txMax; tx++) {
+          const x = viewW * 0.5 + (tx / n - centerMX) * ws;
+          const y = viewH * 0.5 + (ty / n - centerMY) * ws;
+          const t = getTile(cachePrefix, urls, tz, tx, ty);
+          if (t.loaded) {
+            ctx.drawImage(t.img, Math.floor(x), Math.floor(y), Math.ceil(tilePx) + 1, Math.ceil(tilePx) + 1);
+          } else {
+            for (let dz = 1; dz <= 3 && tz - dz >= 1; dz++) {
+              const pz = tz - dz;
+              const scale = 1 << dz;
+              const ptx = Math.floor(tx / scale);
+              const pty = Math.floor(ty / scale);
+              const pn = Math.pow(2, pz);
+              const pwx = ((ptx % pn) + pn) % pn;
+              const pe = tileCache.get(`${cachePrefix}|${pz}|${pwx}|${pty}`);
+              if (pe && pe.loaded) {
+                const sw = pe.img.width / scale;
+                const sh = pe.img.height / scale;
+                const sx = (tx - ptx * scale) * sw;
+                const sy = (ty - pty * scale) * sh;
+                ctx.drawImage(pe.img, sx, sy, sw, sh, Math.floor(x), Math.floor(y), Math.ceil(tilePx) + 1, Math.ceil(tilePx) + 1);
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function drawTilesNow() {
+      const baseKey = elBase.value || DEFAULT_BASEMAP;
+      const cfg = BASEMAPS[baseKey];
+      tileCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tileCtx.fillStyle = cfg.bg || "#e5eef5";
+      tileCtx.fillRect(0, 0, viewW, viewH);
+      drawTileLayer(tileCtx, baseKey + ":base", cfg.urls, cfg.maxZoom);
+      if (cfg.overlayUrls) {
+        drawTileLayer(tileCtx, baseKey + ":ref", cfg.overlayUrls, cfg.maxZoom);
+      }
+    }
+
+    function tracePolyOn2D(ctx, pos, halfW, halfH, ox, oy, ws) {
+      if (!POLY_HAS_GEOM[pos]) return;
+      const blk = MESH_BLOCKS[POLY_BLK_IDX[pos]];
+      const loc = POLY_LOC_IDX[pos];
+      const r0 = blk.polyRingStart[loc];
+      const r1 = blk.polyRingStart[loc + 1];
+      const vxy = blk.vxy;
+      const rvs = blk.ringVertStart;
+
+      for (let r = r0; r < r1; r++) {
+        const v0 = rvs[r];
+        const v1 = rvs[r + 1];
+        if (v1 - v0 < 3) continue;
+        ctx.moveTo(halfW + (vxy[v0 * 2] + ox) * ws, halfH + (vxy[v0 * 2 + 1] + oy) * ws);
+        for (let v = v0 + 1; v < v1; v++) {
+          ctx.lineTo(halfW + (vxy[v * 2] + ox) * ws, halfH + (vxy[v * 2 + 1] + oy) * ws);
+        }
+        ctx.closePath();
+      }
+    }
+
+    function drawOverlay() {
+      ovCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ovCtx.clearRect(0, 0, viewW, viewH);
+
+      const ws = worldSize();
+      const halfW = viewW * 0.5;
+      const halfH = viewH * 0.5;
+      const ox = ORIGIN_MX - centerMX;
+      const oy = ORIGIN_MY - centerMY;
+
+      if (selectedPosSet.size > 0 && selectedPosSet.size <= SEL_2D_OUTLINE_MAX && POLY_HAS_GEOM) {
+        const viewMinRX = (centerMX - ORIGIN_MX) - (halfW + 4) / ws;
+        const viewMaxRX = (centerMX - ORIGIN_MX) + (halfW + 4) / ws;
+        const viewMinRY = (centerMY - ORIGIN_MY) - (halfH + 4) / ws;
+        const viewMaxRY = (centerMY - ORIGIN_MY) + (halfH + 4) / ws;
+
+        ovCtx.save();
+        ovCtx.beginPath();
+        let any = false;
+        for (const i of selectedPosSet) {
+          if (!isPolygonVisible(i)) continue;
+          const b4 = i * 4;
+          if (POLY_BBOX[b4 + 2] < viewMinRX || POLY_BBOX[b4] > viewMaxRX) continue;
+          if (POLY_BBOX[b4 + 3] < viewMinRY || POLY_BBOX[b4 + 1] > viewMaxRY) continue;
+          const bw = (POLY_BBOX[b4 + 2] - POLY_BBOX[b4]) * ws;
+          const bh = (POLY_BBOX[b4 + 3] - POLY_BBOX[b4 + 1]) * ws;
+          if (bw < 3.0 && bh < 3.0) {
+            const cx = halfW + (RMX[i] + ox) * ws;
+            const cy = halfH + (RMY[i] + oy) * ws;
+            ovCtx.rect(cx - 2.0, cy - 2.0, 4.0, 4.0);
+          } else {
+            tracePolyOn2D(ovCtx, i, halfW, halfH, ox, oy, ws);
+          }
+          any = true;
+        }
+        if (any) {
+          ovCtx.strokeStyle = "#ffff00";
+          ovCtx.lineWidth = 1.5;
+          ovCtx.stroke();
+        }
+        ovCtx.restore();
+      }
+
+      if (hoverPos >= 0 && POLY_HAS_GEOM && isPolygonVisible(hoverPos)) {
+        const b4 = hoverPos * 4;
+        const bw = (POLY_BBOX[b4 + 2] - POLY_BBOX[b4]) * ws;
+        const bh = (POLY_BBOX[b4 + 3] - POLY_BBOX[b4 + 1]) * ws;
+        ovCtx.save();
+        ovCtx.beginPath();
+        if (bw < 4 && bh < 4) {
+          const cx = halfW + (RMX[hoverPos] + ox) * ws;
+          const cy = halfH + (RMY[hoverPos] + oy) * ws;
+          ovCtx.rect(cx - 3, cy - 3, 6, 6);
+        } else {
+          tracePolyOn2D(ovCtx, hoverPos, halfW, halfH, ox, oy, ws);
+        }
+        ovCtx.strokeStyle = "#ffffff";
+        ovCtx.lineWidth = 3.2;
+        ovCtx.stroke();
+        ovCtx.strokeStyle = "#111827";
+        ovCtx.lineWidth = 1.6;
+        ovCtx.stroke();
+        ovCtx.restore();
+      }
+
+      if (dragKind === "box") {
+        const x = Math.min(dragStartX, dragCurX);
+        const y = Math.min(dragStartY, dragCurY);
+        const w = Math.abs(dragCurX - dragStartX);
+        const h = Math.abs(dragCurY - dragStartY);
+        ovCtx.save();
+        ovCtx.fillStyle = "rgba(37, 99, 235, 0.14)";
+        ovCtx.strokeStyle = "#1d4ed8";
+        ovCtx.lineWidth = 1.5;
+        ovCtx.setLineDash([5, 3]);
+        ovCtx.fillRect(x, y, w, h);
+        ovCtx.strokeRect(x, y, w, h);
+        ovCtx.restore();
+      } else if (dragKind === "lasso" && lassoPts.length > 1) {
+        ovCtx.save();
+        ovCtx.fillStyle = "rgba(37, 99, 235, 0.14)";
+        ovCtx.strokeStyle = "#1d4ed8";
+        ovCtx.lineWidth = 1.5;
+        ovCtx.setLineDash([5, 3]);
+        ovCtx.beginPath();
+        ovCtx.moveTo(lassoPts[0][0], lassoPts[0][1]);
+        for (let i = 1; i < lassoPts.length; i++) ovCtx.lineTo(lassoPts[i][0], lassoPts[i][1]);
+        ovCtx.closePath();
+        ovCtx.fill();
+        ovCtx.stroke();
+        ovCtx.restore();
+      }
+    }
+
+    function niceStep(span, targetTicks) {
+      const raw = (span || 1) / targetTicks;
+      const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const norm = raw / mag;
+      const mult = norm <= 1.5 ? 1 : norm <= 3.0 ? 2 : norm <= 7.0 ? 5 : 10;
+      return mult * mag;
+    }
+
+    function stepDecimals(step) {
+      return Math.min(3, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+    }
+
+    function addCbTick(frac, label, isZero) {
+      const div = document.createElement("div");
+      div.className = isZero ? "cb-tick zero-tick" : "cb-tick";
+      div.style.top = `${(1 - Math.max(0, Math.min(1, frac))) * 100}%`;
+      div.textContent = label;
+      elCbTicks.appendChild(div);
+    }
+
+    function updateColorbar(show, cmin, cmax, titleText, scaleMode) {
+      elCbPanel.classList.toggle("visible", show);
+      if (!show) return;
+      if (titleText) elCbTitle.textContent = titleText;
+      elCbGrad.style.background = GRADIENTS[scaleMode] || GRADIENTS.viridis;
+      elCbTicks.innerHTML = "";
+
+      if (scaleMode === "div_both") {
+        addCbTick(0.5, "0", true);
+
+        const negSpan = Math.abs(cmin);
+        const negStep = niceStep(negSpan, 3);
+        const negDec = stepDecimals(negStep);
+        let addedNeg = false;
+        for (let v = -negStep; v >= cmin - negStep * 1e-6; v -= negStep) {
+          const frac = 0.5 * (1.0 - v / cmin);
+          if (frac < -0.001 || frac >= 0.48) continue;
+          addCbTick(frac, v.toFixed(negDec), false);
+          addedNeg = true;
+        }
+        if (!addedNeg) addCbTick(0, cmin.toFixed(Math.max(1, negDec)), false);
+
+        const posSpan = cmax;
+        const posStep = niceStep(posSpan, 3);
+        const posDec = stepDecimals(posStep);
+        let addedPos = false;
+        for (let v = posStep; v <= cmax + posStep * 1e-6; v += posStep) {
+          const frac = 0.5 + 0.5 * (v / cmax);
+          if (frac <= 0.52 || frac > 1.001) continue;
+          addCbTick(frac, "+" + v.toFixed(posDec), false);
+          addedPos = true;
+        }
+        if (!addedPos) addCbTick(1, "+" + cmax.toFixed(Math.max(1, posDec)), false);
+        return;
+      }
+
+      const span = cmax - cmin;
+      const step = niceStep(span, 6);
+      const dec = stepDecimals(step);
+      const firstTick = Math.ceil(cmin / step) * step;
+      const isDiff = scaleMode !== "viridis";
+
+      for (let v = firstTick; v <= cmax + step * 1e-6; v += step) {
+        const frac = (v - cmin) / span;
+        if (frac < -0.001 || frac > 1.001) continue;
+        const valClean = Math.abs(v) < 1e-9 ? 0 : v;
+        const isZero = isDiff && valClean === 0;
+        const lbl = isZero ? "0" : (isDiff && valClean > 0 ? "+" : "") + valClean.toFixed(dec);
+        addCbTick(frac, lbl, isZero);
+      }
+    }
+
+    function filterIds(ids, ls, yr) {
+      if (!ids || !ids.length) return { keep: [], nExcl: 0 };
+      const keep = [];
+      for (const id of ids) {
+        const pos = OID_TO_POS.get(id);
+        if (pos !== undefined && isValidPos(ls, yr, pos)) keep.push(id);
+      }
+      return { keep, nExcl: ids.length - keep.length };
+    }
+
+    async function getRpData(ls, yr, rp) {
+      const key = `rp_${ls}_${yr}_${rp}`;
+      if (!RP_AVAILABLE.has(key)) return null;
+      if (RP_DECODED.has(key)) return RP_DECODED.get(key);
+      const raw = await loadChunk(key, `data/${key}.js`);
+      const decoded = {
+        surge: decodeNumeric(raw.surge),
+        surge_diff: raw.surge_diff ? decodeNumeric(raw.surge_diff) : null,
+        wave: decodeNumeric(raw.wave),
+        depth: decodeNumeric(raw.depth)
+      };
+      RP_DECODED.set(key, decoded);
+      return decoded;
+    }
+
+    async function getFpBlock(ls, yr, b) {
+      const key = `fp_${ls}_${yr}_b${b}`;
+      if (!FP_AVAILABLE.has(key)) return null;
+      if (FP_DECODED.has(key)) return FP_DECODED.get(key);
+      const raw = await loadChunk(key, `data/${key}.js`);
+      const pids = new Int32Array(b64ToBytes(raw.pids).buffer);
+      const pidMap = new Map();
+      for (let i = 0; i < pids.length; i++) pidMap.set(pids[i], i);
+      const decoded = {
+        cols: raw.cols,
+        ncols: raw.ncols,
+        pidMap,
+        vals: decodeNumeric(raw.vals)
+      };
+      FP_DECODED.set(key, decoded);
+      return decoded;
+    }
+
+    function decodeAndUploadMeshBlock(bIdx, raw) {
+      const startPos = raw.startPos;
+      const nPolys = raw.nPolys;
+      const nVerts = raw.nVerts;
+      const vxy = new Float32Array(b64ToBytes(raw.vxy).buffer);
+      const prc = new Uint16Array(b64ToBytes(raw.prc).buffer);
+      const rvc = new Uint16Array(b64ToBytes(raw.rvc).buffer);
+      const triBytes = b64ToBytes(raw.tri);
+      const useU32 = raw.triType === "u4";
+      const triArr = useU32 ? new Uint32Array(triBytes.buffer) : new Uint16Array(triBytes.buffer);
+
+      const polyRingStart = new Uint32Array(nPolys + 1);
+      const ringVertStart = new Uint32Array(rvc.length + 1);
+      const vbuf = new Float32Array(nVerts * 3);
+      const lineArr = useU32 ? new Uint32Array(nVerts * 2) : new Uint16Array(nVerts * 2);
+
+      let rCursor = 0;
+      let vCursor = 0;
+      let lCursor = 0;
+
+      for (let loc = 0; loc < nPolys; loc++) {
+        const pos = startPos + loc;
+        polyRingStart[loc] = rCursor;
+        const nRings = prc[loc];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+        for (let r = 0; r < nRings; r++) {
+          ringVertStart[rCursor] = vCursor;
+          const nv = rvc[rCursor];
+          const v0 = vCursor;
+          for (let k = 0; k < nv; k++) {
+            const x = vxy[vCursor * 2];
+            const y = vxy[vCursor * 2 + 1];
+            vbuf[vCursor * 3] = x;
+            vbuf[vCursor * 3 + 1] = y;
+            vbuf[vCursor * 3 + 2] = pos;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            lineArr[lCursor++] = vCursor;
+            lineArr[lCursor++] = (k + 1 < nv) ? (vCursor + 1) : v0;
+            vCursor++;
+          }
+          rCursor++;
+        }
+
+        if (nRings > 0 && Number.isFinite(minX)) {
+          POLY_HAS_GEOM[pos] = 1;
+          POLY_BLK_IDX[pos] = bIdx;
+          POLY_LOC_IDX[pos] = loc;
+          const b4 = pos * 4;
+          POLY_BBOX[b4] = minX;
+          POLY_BBOX[b4 + 1] = minY;
+          POLY_BBOX[b4 + 2] = maxX;
+          POLY_BBOX[b4 + 3] = maxY;
+        }
+      }
+      polyRingStart[nPolys] = rCursor;
+      ringVertStart[rCursor] = vCursor;
+
+      let vbo = null, triIbo = null, lineIbo = null;
+      if (gl && nVerts > 0) {
+        vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, vbuf, gl.STATIC_DRAW);
+
+        triIbo = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, triIbo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triArr, gl.STATIC_DRAW);
+
+        lineIbo = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lineIbo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, lineArr.subarray(0, lCursor), gl.STATIC_DRAW);
+      }
+
+      MESH_BLOCKS[bIdx] = {
+        startPos,
+        nPolys,
+        vxy,
+        polyRingStart,
+        ringVertStart,
+        vbo,
+        triIbo,
+        lineIbo,
+        triCount: triArr.length,
+        lineCount: lCursor,
+        idxGlType: useU32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
+      };
+    }
+
+    function buildSpatialGridCSR() {
+      const n = OIDS.length;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < n; i++) {
+        if (!POLY_HAS_GEOM[i]) continue;
+        const b4 = i * 4;
+        if (POLY_BBOX[b4] < minX) minX = POLY_BBOX[b4];
+        if (POLY_BBOX[b4 + 2] > maxX) maxX = POLY_BBOX[b4 + 2];
+        if (POLY_BBOX[b4 + 1] < minY) minY = POLY_BBOX[b4 + 1];
+        if (POLY_BBOX[b4 + 3] > maxY) maxY = POLY_BBOX[b4 + 3];
+      }
+      gridMinX = minX - 1e-7;
+      gridMaxX = maxX + 1e-7;
+      gridMinY = minY - 1e-7;
+      gridMaxY = maxY + 1e-7;
+      invGridW = GRID_NX / Math.max(1e-9, gridMaxX - gridMinX);
+      invGridH = GRID_NY / Math.max(1e-9, gridMaxY - gridMinY);
+
+      const nCells = GRID_NX * GRID_NY;
+      const counts = new Uint32Array(nCells);
+      for (let i = 0; i < n; i++) {
+        if (!POLY_HAS_GEOM[i]) continue;
+        const b4 = i * 4;
+        const cx0 = Math.max(0, Math.min(GRID_NX - 1, Math.floor((POLY_BBOX[b4] - gridMinX) * invGridW)));
+        const cx1 = Math.max(0, Math.min(GRID_NX - 1, Math.floor((POLY_BBOX[b4 + 2] - gridMinX) * invGridW)));
+        const cy0 = Math.max(0, Math.min(GRID_NY - 1, Math.floor((POLY_BBOX[b4 + 1] - gridMinY) * invGridH)));
+        const cy1 = Math.max(0, Math.min(GRID_NY - 1, Math.floor((POLY_BBOX[b4 + 3] - gridMinY) * invGridH)));
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const rowOff = cy * GRID_NX;
+          for (let cx = cx0; cx <= cx1; cx++) counts[rowOff + cx]++;
+        }
+      }
+
+      cellOffsets = new Uint32Array(nCells + 1);
+      let total = 0;
+      for (let c = 0; c < nCells; c++) {
+        cellOffsets[c] = total;
+        total += counts[c];
+      }
+      cellOffsets[nCells] = total;
+
+      cellItems = new Uint32Array(total);
+      const cursor = cellOffsets.slice(0, nCells);
+      for (let i = 0; i < n; i++) {
+        if (!POLY_HAS_GEOM[i]) continue;
+        const b4 = i * 4;
+        const cx0 = Math.max(0, Math.min(GRID_NX - 1, Math.floor((POLY_BBOX[b4] - gridMinX) * invGridW)));
+        const cx1 = Math.max(0, Math.min(GRID_NX - 1, Math.floor((POLY_BBOX[b4 + 2] - gridMinX) * invGridW)));
+        const cy0 = Math.max(0, Math.min(GRID_NY - 1, Math.floor((POLY_BBOX[b4 + 1] - gridMinY) * invGridH)));
+        const cy1 = Math.max(0, Math.min(GRID_NY - 1, Math.floor((POLY_BBOX[b4 + 3] - gridMinY) * invGridH)));
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const rowOff = cy * GRID_NX;
+          for (let cx = cx0; cx <= cx1; cx++) {
+            const idx = rowOff + cx;
+            cellItems[cursor[idx]++] = i;
+          }
+        }
+      }
+      spatialReady = true;
+    }
+
+    async function loadAllMeshChunks() {
+      MESH_META = await loadChunk("mesh_meta", "data/mesh_meta.js");
+      ORIGIN_MX = MESH_META.originMX;
+      ORIGIN_MY = MESH_META.originMY;
+
+      const n = OIDS.length;
+      RMX = new Float32Array(n);
+      RMY = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        RMX[i] = MX[i] - ORIGIN_MX;
+        RMY[i] = MY[i] - ORIGIN_MY;
+      }
+
+      const blocks = MESH_META.blocks;
+      MESH_BLOCKS = new Array(blocks.length).fill(null);
+
+      let loaded = 0;
+      await Promise.all(blocks.map(async (bMeta, bIdx) => {
+        const raw = await loadChunk(bMeta.key, `data/${bMeta.key}.js`);
+        decodeAndUploadMeshBlock(bIdx, raw);
+        chunkCache.delete(bMeta.key);
+        loaded++;
+        setStatus(`Loading GPU polygons (${loaded}/${blocks.length})...`);
+        scheduleGLDraw();
+      }));
+
+      buildSpatialGridCSR();
+      updateColorTexture();
+      scheduleOverlayDraw();
+      setStatus("");
+
+      // Preload GDB candidate footprints quietly in background for instant checkbox toggles
+      ensureFootprintsLoaded().then(() => {
+        if (elFpPoly.checked || elFpLine.checked || elFpPoint.checked) {
+          scheduleFpDraw();
+        }
+      });
+    }
+
+    async function updateMap(updateColors) {
+      const reqId = ++mapReqId;
+      const st = getState();
+      elAttr.innerHTML = BASEMAPS[st.base].attr;
+
+      if (!updateColors) {
+        scheduleTileDraw();
+        return;
+      }
+
+      const cbWasVisible = elCbPanel.classList.contains("visible");
+      const modeCfg = MAP_MODES[st.mapMode] || MAP_MODES.surge;
+
+      if (st.ls !== null && st.yr !== null && st.rp !== null) {
+        setStatus(modeCfg.loadingMsg);
+        const rpData = await getRpData(st.ls, st.yr, st.rp);
+        if (reqId !== mapReqId) return;
+        const vals = rpData ? (st.mapMode === "surge_diff" ? rpData.surge_diff : rpData.surge) : null;
+        if (vals) {
+          let cmin = Infinity, cmax = -Infinity;
+          for (let i = 0; i < vals.length; i++) {
+            const v = vals[i];
+            if (Number.isFinite(v)) {
+              if (v < cmin) cmin = v;
+              if (v > cmax) cmax = v;
+            }
+          }
+          if (Number.isFinite(cmin)) {
+            activeSurge = vals;
+            activeMapMode = st.mapMode;
+            if (st.mapMode === "surge_diff") {
+              if (cmin < 0 && cmax > 0) {
+                colorScaleMode = "div_both";
+                surgeMin = cmin;
+                surgeMax = cmax;
+              } else if (cmin >= 0) {
+                colorScaleMode = "div_pos";
+                surgeMin = 0;
+                surgeMax = cmax > 0 ? cmax : 1e-6;
+              } else {
+                colorScaleMode = "div_neg";
+                surgeMin = cmin < 0 ? cmin : -1e-6;
+                surgeMax = 0;
+              }
+            } else {
+              colorScaleMode = "viridis";
+              if (cmin === cmax) cmax = cmin + 1e-6;
+              surgeMin = cmin;
+              surgeMax = cmax;
+            }
+            updateColorbar(true, surgeMin, surgeMax, modeCfg.cbTitle, colorScaleMode);
+          } else {
+            activeSurge = null;
+            updateColorbar(false, 0, 1);
+          }
+          setStatus("");
+        } else {
+          activeSurge = null;
+          updateColorbar(false, 0, 1);
+          setStatus(st.mapMode === "surge_diff" && rpData && !rpData.surge_diff
+            ? "Surge difference data not found; rebuild with REBUILD_DATA = True."
+            : "");
+        }
+      } else {
+        activeSurge = null;
+        updateColorbar(false, 0, 1);
+      }
+
+      if (cbWasVisible !== elCbPanel.classList.contains("visible")) {
+        resizeCanvases();
+      }
+
+      if (hoverPos >= 0 && !isPolygonVisible(hoverPos)) {
+        hoverPos = -1;
+        elTooltip.style.display = "none";
+      }
+
+      updateColorTexture();
+      scheduleOverlayDraw();
+    }
+
+    function setSelection(ids) {
+      selectedIds = ids;
+      selectedPosSet = new Set();
+      for (const id of ids) {
+        const pos = OID_TO_POS.get(id);
+        if (pos !== undefined) selectedPosSet.add(pos);
+      }
+      updateColorTexture();
+      scheduleOverlayDraw();
+      showResults();
+    }
+
+    // --- Fast exact geometry queries against compact binary mesh blocks ---
+    function pointInRingSlice(x, y, vxy, v0, v1) {
+      let inside = false;
+      for (let i = v0, j = v1 - 1; i < v1; j = i++) {
+        const xi = vxy[i * 2], yi = vxy[i * 2 + 1];
+        const xj = vxy[j * 2], yj = vxy[j * 2 + 1];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function pointInPolyPos(rx, ry, pos) {
+      const blk = MESH_BLOCKS[POLY_BLK_IDX[pos]];
+      const loc = POLY_LOC_IDX[pos];
+      const r0 = blk.polyRingStart[loc];
+      const r1 = blk.polyRingStart[loc + 1];
+      const vxy = blk.vxy;
+      const rvs = blk.ringVertStart;
+      let inside = false;
+      for (let r = r0; r < r1; r++) {
+        if (pointInRingSlice(rx, ry, vxy, rvs[r], rvs[r + 1])) inside = !inside;
+      }
+      return inside;
+    }
+
+    function pointInPoly2D(x, y, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0], yi = poly[i][1];
+        const xj = poly[j][0], yj = poly[j][1];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function findPolygonAt(px, py) {
+      if (!spatialReady) return -1;
+      const rx = pxToMX(px) - ORIGIN_MX;
+      const ry = pyToMY(py) - ORIGIN_MY;
+      if (rx < gridMinX || rx > gridMaxX || ry < gridMinY || ry > gridMaxY) return -1;
+
+      const cx = Math.max(0, Math.min(GRID_NX - 1, Math.floor((rx - gridMinX) * invGridW)));
+      const cy = Math.max(0, Math.min(GRID_NY - 1, Math.floor((ry - gridMinY) * invGridH)));
+      const cIdx = cy * GRID_NX + cx;
+
+      const start = cellOffsets[cIdx], end = cellOffsets[cIdx + 1];
+      for (let k = start; k < end; k++) {
+        const i = cellItems[k];
+        if (!isPolygonVisible(i)) continue;
+        const b4 = i * 4;
+        if (rx < POLY_BBOX[b4] || rx > POLY_BBOX[b4 + 2] || ry < POLY_BBOX[b4 + 1] || ry > POLY_BBOX[b4 + 3]) continue;
+        if (pointInPolyPos(rx, ry, i)) return i;
+      }
+
+      if (zoom < 10.5) {
+        const ws = worldSize();
+        const halfW = viewW * 0.5, halfH = viewH * 0.5;
+        const ox = ORIGIN_MX - centerMX, oy = ORIGIN_MY - centerMY;
+        const maxDist = 5;
+        let best = -1, bestD2 = maxDist * maxDist;
+        const stamp = nextStamp();
+        const cx0 = Math.max(0, cx - 1), cx1 = Math.min(GRID_NX - 1, cx + 1);
+        const cy0 = Math.max(0, cy - 1), cy1 = Math.min(GRID_NY - 1, cy + 1);
+        for (let gy = cy0; gy <= cy1; gy++) {
+          const rowOff = gy * GRID_NX;
+          for (let gx = cx0; gx <= cx1; gx++) {
+            const ci = rowOff + gx;
+            for (let k = cellOffsets[ci], ke = cellOffsets[ci + 1]; k < ke; k++) {
+              const i = cellItems[k];
+              if (seenStamp[i] === stamp) continue;
+              seenStamp[i] = stamp;
+              if (!isPolygonVisible(i)) continue;
+              const dx = (halfW + (RMX[i] + ox) * ws) - px;
+              if (dx < -maxDist || dx > maxDist) continue;
+              const dy = (halfH + (RMY[i] + oy) * ws) - py;
+              if (dy < -maxDist || dy > maxDist) continue;
+              const d2 = dx * dx + dy * dy;
+              if (d2 < bestD2) {
+                bestD2 = d2;
+                best = i;
+              }
+            }
+          }
+        }
+        return best;
+      }
+      return -1;
+    }
+
+    function forEachInRelBox(minRX, maxRX, minRY, maxRY, cb) {
+      if (!spatialReady) return;
+      const cx0 = Math.max(0, Math.min(GRID_NX - 1, Math.floor((minRX - gridMinX) * invGridW)));
+      const cx1 = Math.max(0, Math.min(GRID_NX - 1, Math.floor((maxRX - gridMinX) * invGridW)));
+      const cy0 = Math.max(0, Math.min(GRID_NY - 1, Math.floor((minRY - gridMinY) * invGridH)));
+      const cy1 = Math.max(0, Math.min(GRID_NY - 1, Math.floor((maxRY - gridMinY) * invGridH)));
+      const nCells = (cx1 - cx0 + 1) * (cy1 - cy0 + 1);
+
+      if (nCells < GRID_NX * GRID_NY * 0.4) {
+        const stamp = nextStamp();
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const rowOff = cy * GRID_NX;
+          for (let cx = cx0; cx <= cx1; cx++) {
+            const ci = rowOff + cx;
+            for (let k = cellOffsets[ci], ke = cellOffsets[ci + 1]; k < ke; k++) {
+              const i = cellItems[k];
+              if (seenStamp[i] === stamp) continue;
+              seenStamp[i] = stamp;
+              const b4 = i * 4;
+              if (POLY_BBOX[b4 + 2] < minRX || POLY_BBOX[b4] > maxRX) continue;
+              if (POLY_BBOX[b4 + 3] < minRY || POLY_BBOX[b4 + 1] > maxRY) continue;
+              cb(i);
+            }
+          }
+        }
+        return;
+      }
+
+      const n = OIDS.length;
+      for (let i = 0; i < n; i++) {
+        if (!POLY_HAS_GEOM[i]) continue;
+        const b4 = i * 4;
+        if (POLY_BBOX[b4 + 2] < minRX || POLY_BBOX[b4] > maxRX) continue;
+        if (POLY_BBOX[b4 + 3] < minRY || POLY_BBOX[b4 + 1] > maxRY) continue;
+        cb(i);
+      }
+    }
+
+    function anyVertexInRelBox(pos, minRX, maxRX, minRY, maxRY) {
+      const blk = MESH_BLOCKS[POLY_BLK_IDX[pos]];
+      const loc = POLY_LOC_IDX[pos];
+      const v0 = blk.ringVertStart[blk.polyRingStart[loc]];
+      const v1 = blk.ringVertStart[blk.polyRingStart[loc + 1]];
+      const vxy = blk.vxy;
+      for (let v = v0; v < v1; v++) {
+        const x = vxy[v * 2], y = vxy[v * 2 + 1];
+        if (x >= minRX && x <= maxRX && y >= minRY && y <= maxRY) return true;
+      }
+      return false;
+    }
+
+    function selectInBox(x0, y0, x1, y1) {
+      if (!spatialReady) return;
+      const minRX = pxToMX(Math.min(x0, x1)) - ORIGIN_MX;
+      const maxRX = pxToMX(Math.max(x0, x1)) - ORIGIN_MX;
+      const minRY = pyToMY(Math.min(y0, y1)) - ORIGIN_MY;
+      const maxRY = pyToMY(Math.max(y0, y1)) - ORIGIN_MY;
+      const cRX = (minRX + maxRX) * 0.5;
+      const cRY = (minRY + maxRY) * 0.5;
+      const ids = [];
+
+      forEachInRelBox(minRX, maxRX, minRY, maxRY, i => {
+        if (!isPolygonVisible(i)) return;
+        const b4 = i * 4;
+        if ((POLY_BBOX[b4] >= minRX && POLY_BBOX[b4 + 2] <= maxRX &&
+             POLY_BBOX[b4 + 1] >= minRY && POLY_BBOX[b4 + 3] <= maxRY) ||
+            (RMX[i] >= minRX && RMX[i] <= maxRX && RMY[i] >= minRY && RMY[i] <= maxRY) ||
+            anyVertexInRelBox(i, minRX, maxRX, minRY, maxRY) ||
+            pointInPolyPos(cRX, cRY, i)) {
+          ids.push(OIDS[i]);
+        }
+      });
+
+      ids.sort((a, b) => a - b);
+      setSelection(ids);
+    }
+
+    function anyVertexInRelLasso(pos, polyR) {
+      const blk = MESH_BLOCKS[POLY_BLK_IDX[pos]];
+      const loc = POLY_LOC_IDX[pos];
+      const v0 = blk.ringVertStart[blk.polyRingStart[loc]];
+      const v1 = blk.ringVertStart[blk.polyRingStart[loc + 1]];
+      const vxy = blk.vxy;
+      for (let v = v0; v < v1; v++) {
+        if (pointInPoly2D(vxy[v * 2], vxy[v * 2 + 1], polyR)) return true;
+      }
+      return false;
+    }
+
+    function selectInLasso(polyPx) {
+      if (!spatialReady) return;
+      const polyR = polyPx.map(p => [pxToMX(p[0]) - ORIGIN_MX, pyToMY(p[1]) - ORIGIN_MY]);
+      let minRX = Infinity, maxRX = -Infinity, minRY = Infinity, maxRY = -Infinity;
+      for (const p of polyR) {
+        if (p[0] < minRX) minRX = p[0];
+        if (p[0] > maxRX) maxRX = p[0];
+        if (p[1] < minRY) minRY = p[1];
+        if (p[1] > maxRY) maxRY = p[1];
+      }
+      const p0x = polyR[0][0], p0y = polyR[0][1];
+      const ids = [];
+
+      forEachInRelBox(minRX, maxRX, minRY, maxRY, i => {
+        if (!isPolygonVisible(i)) return;
+        if (pointInPoly2D(RMX[i], RMY[i], polyR) ||
+            anyVertexInRelLasso(i, polyR) ||
+            pointInPolyPos(p0x, p0y, i)) {
+          ids.push(OIDS[i]);
+        }
+      });
+
+      ids.sort((a, b) => a - b);
+      setSelection(ids);
+    }
+
+    function updateTooltip(px, py) {
+      const pos = findPolygonAt(px, py);
+      if (pos !== hoverPos) {
+        hoverPos = pos;
+        scheduleOverlayDraw();
+      }
+      if (pos < 0) {
+        elTooltip.style.display = "none";
+        return;
+      }
+      const oid = OIDS[pos];
+      const lon = XS[pos].toFixed(4);
+      const lat = YS[pos].toFixed(4);
+      let html = `<b>OBJECTID ${oid}</b><br>`;
+      if (activeSurge) {
+        const sv = activeSurge[pos];
+        const hoverLbl = (MAP_MODES[activeMapMode] || MAP_MODES.surge).hoverLabel;
+        const prefix = (activeMapMode === "surge_diff" && Number.isFinite(sv) && sv > 0) ? "+" : "";
+        html += `${hoverLbl}: ${Number.isFinite(sv) ? prefix + sv.toFixed(2) : "N/A"}<br>`;
+      }
+      html += `lon: ${lon}<br>lat: ${lat}`;
+      elTooltip.innerHTML = html;
+      elTooltip.style.display = "block";
+
+      const tipW = elTooltip.offsetWidth;
+      const tipH = elTooltip.offsetHeight;
+      let tx = px + 14;
+      let ty = py - tipH - 10;
+      if (tx + tipW > viewW - 8) tx = px - tipW - 14;
+      if (ty < 8) ty = py + 14;
+      elTooltip.style.left = `${Math.max(4, tx)}px`;
+      elTooltip.style.top = `${Math.max(4, ty)}px`;
+    }
+
+    function zoomAt(deltaZoom, anchorPx, anchorPy) {
+      const newZoom = Math.max(2, Math.min(18, zoom + deltaZoom));
+      if (newZoom === zoom) return;
+      const mxBefore = pxToMX(anchorPx);
+      const myBefore = pyToMY(anchorPy);
+      zoom = newZoom;
+      const ws = worldSize();
+      centerMX = mxBefore - (anchorPx - viewW * 0.5) / ws;
+      centerMY = Math.max(0.02, Math.min(0.98, myBefore - (anchorPy - viewH * 0.5) / ws));
+      scheduleFullRedraw();
+    }
+
+    function fitInitialView() {
+      if (!MX || !MX.length) return;
+      let minMX = Infinity, maxMX = -Infinity, minMY = Infinity, maxMY = -Infinity;
+      for (let i = 0; i < MX.length; i++) {
+        if (MX[i] < minMX) minMX = MX[i];
+        if (MX[i] > maxMX) maxMX = MX[i];
+        if (MY[i] < minMY) minMY = MY[i];
+        if (MY[i] > maxMY) maxMY = MY[i];
+      }
+      initMX = (minMX + maxMX) * 0.5;
+      initMY = (minMY + maxMY) * 0.5;
+      const spanX = Math.max(1e-6, maxMX - minMX);
+      const spanY = Math.max(1e-6, maxMY - minMY);
+      const zx = Math.log2((viewW * 0.90) / (256 * spanX));
+      const zy = Math.log2((viewH * 0.90) / (256 * spanY));
+      initZoom = Math.max(4, Math.min(14, Math.min(zx, zy)));
+      centerMX = initMX;
+      centerMY = initMY;
+      zoom = initZoom;
+    }
+
+    // Canvas mouse events
+    overlayCanvas.addEventListener("contextmenu", e => e.preventDefault());
+
+    overlayCanvas.addEventListener("mousedown", e => {
+      const rect = overlayCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      dragStartX = dragCurX = px;
+      dragStartY = dragCurY = py;
+      dragStartMX = centerMX;
+      dragStartMY = centerMY;
+
+      if (e.button === 2 || e.button === 1 || e.shiftKey || mode === "pan") {
+        dragKind = "pan";
+        overlayCanvas.classList.add("pan-dragging");
+      } else if (mode === "box") {
+        dragKind = "box";
+      } else if (mode === "lasso") {
+        dragKind = "lasso";
+        lassoPts = [[px, py]];
+      }
+      elTooltip.style.display = "none";
+    });
+
+    window.addEventListener("mousemove", e => {
+      const rect = overlayCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      if (!dragKind) {
+        if (px >= 0 && px <= viewW && py >= 0 && py <= viewH) {
+          updateTooltip(px, py);
+        } else if (hoverPos >= 0) {
+          hoverPos = -1;
+          elTooltip.style.display = "none";
+          scheduleOverlayDraw();
+        }
+        return;
+      }
+
+      dragCurX = px;
+      dragCurY = py;
+
+      if (dragKind === "pan") {
+        const ws = worldSize();
+        centerMX = dragStartMX - (px - dragStartX) / ws;
+        centerMY = Math.max(0.02, Math.min(0.98, dragStartMY - (py - dragStartY) / ws));
+        scheduleFullRedraw();
+      } else if (dragKind === "box") {
+        scheduleOverlayDraw();
+      } else if (dragKind === "lasso") {
+        const last = lassoPts[lassoPts.length - 1];
+        const dx = px - last[0], dy = py - last[1];
+        if (dx * dx + dy * dy >= 16) {
+          lassoPts.push([px, py]);
+          scheduleOverlayDraw();
+        }
+      }
+    });
+
+    window.addEventListener("mouseup", e => {
+      if (!dragKind) return;
+      const kind = dragKind;
+      dragKind = null;
+      overlayCanvas.classList.remove("pan-dragging");
+
+      const dx = dragCurX - dragStartX;
+      const dy = dragCurY - dragStartY;
+      const moved = Math.hypot(dx, dy);
+
+      if (kind === "box") {
+        if (moved < 4) {
+          const hit = findPolygonAt(dragCurX, dragCurY);
+          if (hit >= 0) setSelection([OIDS[hit]]);
+        } else {
+          selectInBox(dragStartX, dragStartY, dragCurX, dragCurY);
+        }
+      } else if (kind === "lasso") {
+        if (moved < 4 || lassoPts.length < 3) {
+          const hit = findPolygonAt(dragCurX, dragCurY);
+          if (hit >= 0) setSelection([OIDS[hit]]);
+        } else {
+          selectInLasso(lassoPts);
+        }
+        lassoPts = [];
+      }
+      scheduleOverlayDraw();
+    });
+
+    overlayCanvas.addEventListener("dblclick", e => {
+      e.preventDefault();
+      if (selectedIds.length) setSelection([]);
+    });
+
+    overlayCanvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const rect = overlayCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const step = e.deltaY < 0 ? 0.5 : -0.5;
+      zoomAt(step, px, py);
+    }, { passive: false });
+
+    // Toolbar buttons
+    btnBox.addEventListener("click", () => setMode("box"));
+    btnLasso.addEventListener("click", () => setMode("lasso"));
+    btnPan.addEventListener("click", () => setMode("pan"));
+    document.getElementById("op_minus").addEventListener("click", () => setOpacity(polyOpacity - 0.10));
+    document.getElementById("op_plus").addEventListener("click", () => setOpacity(polyOpacity + 0.10));
+    document.getElementById("zoom_in").addEventListener("click", () => zoomAt(0.8, viewW * 0.5, viewH * 0.5));
+    document.getElementById("zoom_out").addEventListener("click", () => zoomAt(-0.8, viewW * 0.5, viewH * 0.5));
+    document.getElementById("zoom_reset").addEventListener("click", () => {
+      centerMX = initMX; centerMY = initMY; zoom = initZoom;
+      scheduleFullRedraw();
+    });
+
+    // Results & storm matching computation
+    async function compute(idsInput, ls, yr, rp, tolPct, withStorms, limit, mapMode) {
+      const { keep: validList, nExcl } = filterIds(idsInput, ls, yr);
+      const out = { ids: [], nExcl, nNoData: 0, res: null, details: [], stormAll: null };
+      if (!validList.length) return out;
+
+      const rpData = await getRpData(ls, yr, rp);
+      const keepIds = [];
+      const resRows = [];
+
+      for (const pid of validList) {
+        const pos = OID_TO_POS.get(pid);
+        const surge = rpData ? rpData.surge[pos] : NaN;
+        const diffVal = (rpData && rpData.surge_diff) ? rpData.surge_diff[pos] : NaN;
+
+        if (!Number.isFinite(surge) || (mapMode === "surge_diff" && !Number.isFinite(diffVal))) {
+          out.nNoData++;
+          continue;
+        }
+
+        const wave = rpData ? rpData.wave[pos] : NaN;
+        const depth = rpData ? rpData.depth[pos] : NaN;
+        keepIds.push(pid);
+        resRows.push({
+          "Point ID": pid,
+          "surge exceedances (ft)": surge,
+          "wave exceedances (ft)": Number.isFinite(wave) ? wave : null,
+          "depth (ft)": Number.isFinite(depth) ? depth : null
+        });
+      }
+
+      out.ids = keepIds;
+      if (!keepIds.length) return out;
+      out.res = resRows;
+      if (!withStorms) return out;
+
+      const tol = tolPct / 100.0;
+      const count = limit != null ? Math.min(resRows.length, limit) : resRows.length;
+
+      const neededBlocks = new Set();
+      for (let i = 0; i < count; i++) {
+        const pos = OID_TO_POS.get(resRows[i]["Point ID"]);
+        neededBlocks.add(Math.floor(pos / BASE.fpBlockSize));
+      }
+      await Promise.all([...neededBlocks].map(b => getFpBlock(ls, yr, b)));
+
+      const allStorms = [];
+      const fCols = BASE.stormFeatureCols;
+
+      for (let i = 0; i < count; i++) {
+        const pid = resRows[i]["Point ID"];
+        const surge = resRows[i]["surge exceedances (ft)"];
+        const a = surge * (1 - tol);
+        const b = surge * (1 + tol);
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        const pos = OID_TO_POS.get(pid);
+        const blkIdx = Math.floor(pos / BASE.fpBlockSize);
+        const blk = await getFpBlock(ls, yr, blkIdx);
+        if (!blk || !blk.pidMap.has(pid)) {
+          out.details.push({ pid, surge, lo, hi, rows: null });
+          continue;
+        }
+        const rIdx = blk.pidMap.get(pid);
+        const offset = rIdx * blk.ncols;
+        const matches = [];
+        for (let c = 0; c < blk.ncols; c++) {
+          const sv = blk.vals[offset + c];
+          if (Number.isFinite(sv) && sv >= lo && sv <= hi) {
+            const colId = blk.cols[c];
+            const stormId = colId + 1;
+            const diffPct = surge !== 0 ? ((sv - surge) / surge) * 100.0 : null;
+            const feats = BASE.stormsById[String(stormId)] || [];
+            const rec = {
+              storm_id: stormId,
+              "Storm Surge (ft)": sv,
+              "difference (%)": diffPct
+            };
+            for (let k = 0; k < fCols.length; k++) {
+              rec[formatStormCol(fCols[k])] = feats[k] !== undefined ? feats[k] : null;
+            }
+            matches.push(rec);
+          }
+        }
+        matches.sort((x, y) => {
+          const ax = x["difference (%)"] === null ? Infinity : Math.abs(x["difference (%)"]);
+          const ay = y["difference (%)"] === null ? Infinity : Math.abs(y["difference (%)"]);
+          return ax - ay;
+        });
+        out.details.push({ pid, surge, lo, hi, rows: matches });
+        for (const m of matches) {
+          allStorms.push(Object.assign({ "Point ID": pid, target_surge: surge }, m));
+        }
+      }
+
+      out.stormAll = allStorms.length ? allStorms : null;
+      return out;
+    }
+
+    function fmtCell(v) {
+      if (v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v))) return "";
+      if (typeof v === "number") {
+        return Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000);
+      }
+      return String(v);
+    }
+
+    function renderTable(columns, rows, pageSize) {
+      const wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+      let page = 0;
+      let sortCol = null;
+      let sortAsc = true;
+      let curRows = rows.slice();
+
+      const tbl = document.createElement("table");
+      tbl.className = "dt";
+      const thead = document.createElement("thead");
+      const trh = document.createElement("tr");
+      columns.forEach(col => {
+        const th = document.createElement("th");
+        th.textContent = col;
+        th.addEventListener("click", () => {
+          if (sortCol === col) sortAsc = !sortAsc;
+          else { sortCol = col; sortAsc = true; }
+          curRows.sort((a, b) => {
+            const va = a[col], vb = b[col];
+            const na = va === null || va === undefined || (typeof va === "number" && !Number.isFinite(va));
+            const nb = vb === null || vb === undefined || (typeof vb === "number" && !Number.isFinite(vb));
+            if (na && nb) return 0;
+            if (na) return 1;
+            if (nb) return -1;
+            if (typeof va === "number" && typeof vb === "number") return sortAsc ? va - vb : vb - va;
+            return sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+          });
+          page = 0;
+          draw();
+        });
+        trh.appendChild(th);
+      });
+      thead.appendChild(trh);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+
+      const pager = document.createElement("div");
+      pager.className = "pager";
+      const btnPrev = document.createElement("button");
+      btnPrev.textContent = "Prev";
+      const btnNext = document.createElement("button");
+      btnNext.textContent = "Next";
+      const lblPage = document.createElement("span");
+      pager.append(btnPrev, lblPage, btnNext);
+      wrap.appendChild(pager);
+
+      function draw() {
+        const totalPages = Math.max(1, Math.ceil(curRows.length / pageSize));
+        page = Math.min(page, totalPages - 1);
+        tbody.innerHTML = "";
+        const slice = curRows.slice(page * pageSize, (page + 1) * pageSize);
+        for (const r of slice) {
+          const tr = document.createElement("tr");
+          for (const col of columns) {
+            const td = document.createElement("td");
+            td.textContent = fmtCell(r[col]);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+        pager.style.display = totalPages > 1 ? "flex" : "none";
+        lblPage.textContent = `Page ${page + 1} / ${totalPages} (${curRows.length} rows)`;
+        btnPrev.disabled = page === 0;
+        btnNext.disabled = page >= totalPages - 1;
+      }
+
+      btnPrev.addEventListener("click", () => { if (page > 0) { page--; draw(); } });
+      btnNext.addEventListener("click", () => { page++; draw(); });
+      draw();
+      return wrap;
+    }
+
+    async function showResults() {
+      const reqId = ++resReqId;
+      const st = getState();
+      elResults.innerHTML = "";
+
+      if (st.ls === null || st.yr === null || st.rp === null) {
+        const em = document.createElement("i");
+        const modePrompt = (MAP_MODES[st.mapMode] || MAP_MODES.surge).promptLabel;
+        em.textContent = selectedIds.length
+          ? `${selectedIds.length} polygon(s) selected. Choose Landscape, Year, and Return period to view surge values and matching storms.`
+          : `Choose Landscape, Year, and Return period to color polygons by ${modePrompt}. Use Box Select or Lasso on the map to select polygons.`;
+        elResults.appendChild(em);
+        return;
+      }
+      if (!selectedIds.length) {
+        const em = document.createElement("i");
+        em.textContent = "No polygons selected. Use Box Select or Lasso on the map (double-click the map to deselect).";
+        elResults.appendChild(em);
+        return;
+      }
+
+      setStatus("Computing results...");
+      const r = await compute(selectedIds, st.ls, st.yr, st.rp, st.tol, st.showStorm, BASE.maxDetailPoints, st.mapMode);
+      if (reqId !== resReqId) return;
+      setStatus("");
+
+      const head = `Landscape ${st.ls} | Year ${st.yr} | RP ${st.rp} yr`;
+      if (!r.ids.length) {
+        const d = document.createElement("div");
+        const totalSkipped = r.nExcl + r.nNoData;
+        const reason = r.nNoData > 0
+          ? (st.mapMode === "surge_diff"
+              ? "have valid surge and non-NA difference values"
+              : "have valid surge values")
+          : "exist";
+        d.innerHTML = `<b>${head}</b> - none of the ${totalSkipped} selected polygon(s) ${reason} for this combination.`;
+        elResults.appendChild(d);
+        return;
+      }
+
+      const res = r.res;
+      const notes = [];
+      if (r.nNoData) {
+        notes.push(st.mapMode === "surge_diff"
+          ? `${r.nNoData} with no surge or NA difference filtered out`
+          : `${r.nNoData} with no surge data filtered out`);
+      }
+      if (r.nExcl) notes.push(`${r.nExcl} selected polygon(s) not in the list for this landscape/year were excluded`);
+      if (res.length > BASE.maxRowsShown) notes.push(`table shows the first ${BASE.maxRowsShown} rows; the CSV has all`);
+
+      const summary = document.createElement("div");
+      summary.innerHTML = `<b>${head}</b> - ${r.ids.length} polygon(s) used` + (notes.length ? ` (${notes.join("; ")})` : "");
+      elResults.appendChild(summary);
+      elResults.appendChild(renderTable(VALUE_COLS, res.slice(0, BASE.maxRowsShown), 20));
+
+      if (st.showStorm) {
+        const stormCols = ["storm_id", "Storm Surge (ft)", "difference (%)"].concat(
+          BASE.stormFeatureCols.map(formatStormCol)
+        );
+        for (const item of r.details) {
+          const h4 = document.createElement("h4");
+          h4.textContent = `Point ${item.pid}  |  surge = ${item.surge.toFixed(2)}  |  range (±${st.tol}%) = ${item.lo.toFixed(2)} to ${item.hi.toFixed(2)}`;
+          elResults.appendChild(h4);
+          if (item.rows === null) {
+            const em = document.createElement("i");
+            em.textContent = `Point ${item.pid} not found in final_pred_${st.ls}_${st.yr}.`;
+            elResults.appendChild(em);
+          } else if (item.rows.length === 0) {
+            const em = document.createElement("i");
+            em.textContent = "No storms fall in this range.";
+            elResults.appendChild(em);
+          } else {
+            const cnt = document.createElement("div");
+            cnt.innerHTML = `<i>${item.rows.length} storm(s) in range</i>`;
+            elResults.appendChild(cnt);
+            elResults.appendChild(renderTable(stormCols, item.rows, 15));
+          }
+        }
+        if (res.length > BASE.maxDetailPoints) {
+          const em = document.createElement("i");
+          em.textContent = `Storm tables shown for the first ${BASE.maxDetailPoints} points; the CSV has all.`;
+          elResults.appendChild(em);
+        }
+      }
+    }
+
+    function downloadCsv(filename, columns, rows) {
+      const esc = v => {
+        if (v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v))) return "";
+        const s = String(v);
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [columns.map(esc).join(",")];
+      for (const r of rows) {
+        lines.push(columns.map(c => esc(r[c])).join(","));
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function populateSelect(el, items, withPlaceholder) {
+      el.innerHTML = "";
+      if (withPlaceholder) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Select...";
+        el.appendChild(opt);
+      }
+      for (const item of items) {
+        const opt = document.createElement("option");
+        opt.value = String(item);
+        opt.textContent = String(item);
+        el.appendChild(opt);
+      }
+    }
+
+    function onFootprintToggle() {
+      if (elFpPoly.checked || elFpLine.checked || elFpPoint.checked) {
+        ensureFootprintsLoaded().then(() => scheduleFpDraw());
+      } else {
+        scheduleFpDraw();
+      }
+    }
+
+    async function init() {
+      setStatus("Loading metadata...");
+      BASE = await loadChunk("base", "data/base.js");
+      OIDS = new Int32Array(b64ToBytes(BASE.oids).buffer);
+      XS = new Float32Array(b64ToBytes(BASE.xs).buffer);
+      YS = new Float32Array(b64ToBytes(BASE.ys).buffer);
+
+      const n = OIDS.length;
+      MX = new Float64Array(n);
+      MY = new Float64Array(n);
+      POLY_BBOX = new Float32Array(n * 4);
+      POLY_HAS_GEOM = new Uint8Array(n);
+      POLY_BLK_IDX = new Uint16Array(n);
+      POLY_LOC_IDX = new Uint16Array(n);
+      seenStamp = new Uint32Array(n);
+
+      for (let i = 0; i < n; i++) {
+        OID_TO_POS.set(OIDS[i], i);
+        MX[i] = lonToMX(XS[i]);
+        MY[i] = latToMY(YS[i]);
+      }
+      for (const [k, b64] of Object.entries(BASE.validBits)) {
+        VALID_BYTES.set(k, b64ToBytes(b64));
+      }
+      RP_AVAILABLE = new Set(BASE.rpAvailable);
+      FP_AVAILABLE = new Set(BASE.fpAvailable);
+
+      populateSelect(elLand, BASE.lands, true);
+      populateSelect(elYear, BASE.years, true);
+      populateSelect(elRp, BASE.rps, true);
+      populateSelect(elBase, Object.keys(BASEMAPS), false);
+      elBase.value = DEFAULT_BASEMAP;
+      elAttr.innerHTML = BASEMAPS[DEFAULT_BASEMAP].attr;
+
+      elOpVal.textContent = String(Math.round(polyOpacity * 100));
+      initWebGL(n);
+      applyGlOpacity();
+      resizeCanvases();
+      fitInitialView();
+      setMode("box");
+      drawTilesNow();
+      updateColorTexture();
+
+      window.addEventListener("resize", resizeCanvases);
+      document.getElementById("clear").addEventListener("click", () => setSelection([]));
+      elLand.addEventListener("change", () => { updateMap(true); showResults(); });
+      elYear.addEventListener("change", () => { updateMap(true); showResults(); });
+      elRp.addEventListener("change", () => { updateMap(true); showResults(); });
+      elMapMode.addEventListener("change", () => { updateMap(true); showResults(); });
+      elBase.addEventListener("change", () => { updateMap(false); });
+      elBorders.addEventListener("change", () => { scheduleGLDraw(); });
+      elStorm.addEventListener("change", () => { showResults(); });
+      elFpPoly.addEventListener("change", onFootprintToggle);
+      elFpLine.addEventListener("change", onFootprintToggle);
+      elFpPoint.addEventListener("change", onFootprintToggle);
+      elTol.addEventListener("input", () => { elTolVal.textContent = elTol.value; });
+      elTol.addEventListener("change", () => { showResults(); });
+
+      document.getElementById("btn_vals").addEventListener("click", async () => {
+        const st = getState();
+        if (!selectedIds.length || st.ls === null || st.yr === null || st.rp === null) return;
+        const r = await compute(selectedIds, st.ls, st.yr, st.rp, st.tol, false, null, st.mapMode);
+        if (!r.res) return;
+        downloadCsv(`selected_points_values_L${st.ls}_Y${st.yr}_RP${st.rp}.csv`,
+          VALUE_COLS, r.res);
+      });
+
+      document.getElementById("btn_storms").addEventListener("click", async () => {
+        const st = getState();
+        if (!selectedIds.length || st.ls === null || st.yr === null || st.rp === null) return;
+        setStatus("Preparing storms CSV...");
+        const r = await compute(selectedIds, st.ls, st.yr, st.rp, st.tol, true, null, st.mapMode);
+        setStatus("");
+        if (!r.stormAll) return;
+        const cols = ["Point ID", "target_surge", "storm_id", "Storm Surge (ft)", "difference (%)"].concat(
+          BASE.stormFeatureCols.map(formatStormCol)
+        );
+        downloadCsv(`selected_points_storms_L${st.ls}_Y${st.yr}_RP${st.rp}.csv`, cols, r.stormAll);
+      });
+
+      showResults();
+      await loadAllMeshChunks();
+    }
+
+    init().catch(err => {
+      console.error(err);
+      setStatus("Error: " + err.message);
+    });
+  </script>
+</body>
+</html>
